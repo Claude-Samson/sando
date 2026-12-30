@@ -30,7 +30,7 @@ SANDO 不是一个通用的多智能体博弈规划器，也不是 Contingency P
 
 ### 1.2 对 L4 卡车规划的结论
 
-<badge color="success">建议继续开发</badge>
+**结论：建议继续开发。**
 
 **最值得迁移的是 STSFC / Reachability Corridor / Convex-hull Safety Certificate，而不是原版 UAV 轨迹优化器。**
 
