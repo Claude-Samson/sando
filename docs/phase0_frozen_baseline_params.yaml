@@ -1,0 +1,342 @@
+# Phase 0 冻结基线参数与场景清单
+# 用途：冻结原版 SANDO (main @ 1a738df919f9abe60cee3c1afbecd72579da8f6f) 的全部安全相关参数、
+#       仿真/硬件/C++ 三方差异、单位、源码证据位置及 Benchmark 复现种子，供自动化脚本门禁校验。
+
+baseline:
+  fork_repo: "Claude-Samson/sando"
+  upstream_repo: "mit-acl/sando"
+  upstream_main_sha: "1a738df919f9abe60cee3c1afbecd72579da8f6f"
+  audit_date: "2026-12-30"
+  original_code_modified: false
+  blocked_runtime_repro_reasons:
+    - "宿主机为 Ubuntu 24.04.4 LTS，无原生 /opt/ros (ROS 2 Humble)"
+    - "无 Gurobi 安装与 WLS License (gurobi.lic)"
+    - "deps/ 下 10 个 git submodule 尚未初始化且无预构建 sando Docker 镜像"
+
+# 关键安全与规划参数三方对账表（sim: config/sando.yaml, hw: config/sando_hw_quadrotor.yaml, cpp: 源码 declare_parameter 默认值）
+parameters:
+  v_max:
+    unit: "m/s"
+    sim_yaml: 5.0
+    hw_yaml: 2.0
+    cpp_default: 1.0
+    cpp_source: "src/sando/sando_node.cpp:345"
+    risk_level: "P1"
+    note: "三方值不同；UAV 参数，严禁直接用于 49t 半挂卡车"
+
+  a_max:
+    unit: "m/s^2"
+    sim_yaml: 20.0
+    hw_yaml: 5.0
+    cpp_default: 1.0
+    cpp_source: "src/sando/sando_node.cpp:346"
+    risk_level: "P1"
+    note: "三方值不同；未区分纵向制动/加速与横向附着极限"
+
+  j_max:
+    unit: "m/s^3"
+    sim_yaml: 100.0
+    hw_yaml: 7.5
+    cpp_default: 1.0
+    cpp_source: "src/sando/sando_node.cpp:347"
+    risk_level: "P1"
+    note: "三方值不同"
+
+  w_max:
+    unit: "rad/s"
+    sim_yaml: 1.0
+    hw_yaml: 1.0
+    cpp_default: 0.5
+    cpp_source: "src/sando/sando_node.cpp:394"
+    risk_level: "P2"
+    note: "C++ 默认值为 YAML 的一半"
+
+  drone_bbox:
+    unit: "m"
+    sim_yaml: [0.2, 0.2, 0.2]
+    hw_yaml: [0.9, 0.9, 0.5]
+    cpp_default: [0.5, 0.5, 0.5]
+    cpp_source: "src/sando/sando_node.cpp:364"
+    risk_level: "P1"
+    note: "sando_node.cpp:565 仅取 drone_bbox[0]/2 作为 drone_radius，且与 traj->bbox 叠加造成双重膨胀"
+
+  num_P:
+    unit: "-"
+    sim_yaml: 3
+    hw_yaml: 2
+    cpp_default: 3
+    cpp_source: "src/sando/sando_node.cpp:369"
+    risk_level: "P2"
+    note: "空间走廊多面体数量上限（硬件降至 2 以压缩 NX 求解时间）"
+
+  num_N:
+    unit: "-"
+    sim_yaml: 5
+    hw_yaml: 5
+    cpp_default: 6
+    cpp_source: "src/sando/sando_node.cpp:370"
+    risk_level: "P1"
+    note: "变量消元仅支持 N in {4,5,6}，其他值会导致 setX() 未定义行为"
+
+  sfc_size:
+    unit: "m"
+    sim_yaml: [3.0, 3.0, 3.0]
+    hw_yaml: [1.5, 1.5, 1.5]
+    cpp_default: [2.0, 2.0, 2.0]
+    cpp_source: "src/sando/sando_node.cpp:313"
+    risk_level: "P1"
+    note: "C++ 声明为 vector<float> 却用 as_double_array() 读取"
+
+  inflation_hgp:
+    unit: "m"
+    sim_yaml: 0.45
+    hw_yaml: 0.45
+    cpp_default: 0.5
+    cpp_source: "src/sando/sando_node.cpp:251"
+    risk_level: "P2"
+    note: "全局 A* 静态障碍物膨胀，未与 drone_bbox 自动联动"
+
+  obst_max_vel:
+    unit: "m/s"
+    sim_yaml: 0.5
+    hw_yaml: 0.25
+    cpp_default: 0.5
+    cpp_source: "src/sando/sando_node.cpp:377"
+    risk_level: "P0"
+    note: "标量各向同性膨胀；与论文 per-axis 上界不一致，且与 obst_position_error 同为 0 时会跳过动态障碍物本体"
+
+  obst_position_error:
+    unit: "m"
+    sim_yaml: 0.0
+    hw_yaml: 0.0
+    cpp_default: 0.0
+    cpp_source: "src/sando/sando_node.cpp:378"
+    risk_level: "P0"
+    note: "与论文硬件 0.3 m 误差缓冲不一致；且未接入 map_util.hpp 与 findSafeSubGoal"
+
+  dyn_base_inflation_m:
+    unit: "m"
+    sim_yaml: 0.1
+    hw_yaml: 0.2
+    cpp_default: 0.5
+    cpp_source: "src/sando/sando_node.cpp:284"
+    risk_level: "P1"
+    note: "仅在 map_util.hpp 全局 A* 占据中生效，未进入 STSFC（与 sando.yaml:89 注释不符）"
+
+  inflate_unknown_boundary:
+    unit: "-"
+    sim_yaml: true
+    hw_yaml: false
+    cpp_default: true
+    cpp_source: "src/sando/sando_node.cpp:379"
+    risk_level: "P0"
+    note: "硬件配置显式关闭未知空间边界膨胀；开启时存在 floor 欠近似及滑窗外静态点误判问题"
+
+  traj_lifetime:
+    unit: "s"
+    sim_yaml: 7.0
+    hw_yaml: 3.0
+    cpp_default: 10.0
+    cpp_source: "src/sando/sando_node.cpp:384"
+    risk_level: "P1"
+    note: "仅按接收时刻而非预测有效终点清理，远大于 prediction_horizon=1.0 s"
+
+  dc:
+    unit: "s"
+    sim_yaml: 0.01
+    hw_yaml: 0.01
+    cpp_default: 0.01
+    cpp_source: "src/sando/sando_node.cpp:343"
+    risk_level: "P0"
+    note: "SolverGurobi::findDT 用 max(initial_dt, 2*dc) 下限，但走廊时间层未同步该下限"
+
+  dynamic_constraint_type:
+    unit: "-"
+    sim_yaml: "Linf"
+    hw_yaml: "Linf"
+    cpp_default: "Linf"
+    cpp_source: "src/sando/sando_node.cpp:344"
+    risk_level: "P1"
+    note: "实际作用于 Bézier 速度/加速度/加加速度控制点而非 MINVO 控制点"
+
+  use_dynamic_factor:
+    unit: "-"
+    sim_yaml: true
+    hw_yaml: true
+    cpp_default: false
+    cpp_source: "src/sando/sando_node.cpp:371"
+    risk_level: "P2"
+    note: "C++ 默认关闭而 YAML 均开启"
+
+  dynamic_factor_k_radius:
+    unit: "-"
+    sim_yaml: 0.4
+    hw_yaml: 0.4
+    cpp_default: 0.3
+    cpp_source: "src/sando/sando_node.cpp:372"
+    risk_level: "P2"
+    note: "动态时间因子搜索半宽"
+
+  dynamic_factor_initial_mean:
+    unit: "-"
+    sim_yaml: 1.5
+    hw_yaml: 1.8
+    cpp_default: 0.5
+    cpp_source: "src/sando/sando_node.cpp:373"
+    risk_level: "P1"
+    note: "C++ 默认值 0.5 低于 factor_initial=1.0，若未加载 YAML 且开启 dynamic_factor 会产生空初始窗口"
+
+  factor_initial:
+    unit: "-"
+    sim_yaml: 1.0
+    hw_yaml: 1.2
+    cpp_default: 1.0
+    cpp_source: "src/sando/sando_node.cpp:374"
+    risk_level: "P2"
+    note: "时间分配因子下界"
+
+  factor_final:
+    unit: "-"
+    sim_yaml: 2.5
+    hw_yaml: 2.5
+    cpp_default: 5.0
+    cpp_source: "src/sando/sando_node.cpp:375"
+    risk_level: "P2"
+    note: "C++ 默认 5.0 为 YAML 的 2 倍"
+
+  factor_constant_step_size:
+    unit: "-"
+    sim_yaml: 0.1
+    hw_yaml: 0.1
+    cpp_default: 0.1
+    cpp_source: "src/sando/sando_node.cpp:376"
+    risk_level: "P2"
+    note: "时间分配因子搜索步长"
+
+  max_gurobi_comp_time_sec:
+    unit: "s"
+    sim_yaml: 1.0
+    hw_yaml: 1.0
+    cpp_default: 0.05
+    cpp_source: "src/sando/sando_node.cpp:380"
+    risk_level: "P1"
+    note: "YAML (1.0 s) 为 C++ 默认 (0.05 s) 的 20 倍；远高于车端实时控制预算"
+
+  jerk_smooth_weight:
+    unit: "-"
+    sim_yaml: 10.0
+    hw_yaml: 10.0
+    cpp_default: 10.0
+    cpp_source: "src/sando/sando_node.cpp:381"
+    risk_level: "P2"
+    note: "MIQP 唯一目标函数权重（不含道路/交互代价）"
+
+  environment_assumption:
+    unit: "-"
+    sim_yaml: "dynamic"
+    hw_yaml: "dynamic"
+    cpp_default: "static"
+    cpp_source: "src/sando/sando_node.cpp:312"
+    risk_level: "P1"
+    note: "C++ 默认 static；且 static 分支仍会按 factors_[0] 调用 obstacle_to_vec 膨胀"
+
+  hover_avoidance_enabled:
+    unit: "-"
+    sim_yaml: false
+    hw_yaml: false
+    cpp_default: false
+    cpp_source: "src/sando/sando_node.cpp:411"
+    risk_level: "P1"
+    note: "开启时依赖 traj->current_pos，但 obstacle_tracker_node 从未填充 msg.pos"
+
+  use_comm_delay_inflation:
+    unit: "-"
+    sim_yaml: true
+    hw_yaml: true
+    cpp_default: true
+    cpp_source: "src/sando/sando_node.cpp:330"
+    risk_level: "P1"
+    note: "仅触发计算 traj->communication_delay，下游零消费"
+
+  comm_delay_inflation_alpha:
+    unit: "-"
+    sim_yaml: 0.2
+    hw_yaml: 0.2
+    cpp_default: 0.2
+    cpp_source: "src/sando/sando_node.cpp:331"
+    risk_level: "P1"
+    note: "死参数（全仓库未参与任何膨胀计算）"
+
+  comm_delay_inflation_max:
+    unit: "m"
+    sim_yaml: 0.1
+    hw_yaml: 0.1
+    cpp_default: 0.5
+    cpp_source: "src/sando/sando_node.cpp:332"
+    risk_level: "P1"
+    note: "死参数且 C++ 默认与 YAML 差 5 倍"
+
+  comm_delay_filter_alpha:
+    unit: "-"
+    sim_yaml: 0.9
+    hw_yaml: 0.9
+    cpp_default: 0.8
+    cpp_source: "src/sando/sando_node.cpp:333"
+    risk_level: "P1"
+    note: "死参数且 C++ 默认与 YAML 不一致"
+
+  prediction_horizon:
+    unit: "s"
+    sim_yaml: 1.0
+    hw_yaml: 1.0
+    cpp_default: 2.0
+    cpp_source: "src/sando/obstacle_tracker_node.cpp:135"
+    risk_level: "P1"
+    note: "写在 sando_node YAML 下，经 launch 透传给 obstacle_tracker_node；独立启动回退为 2.0 s"
+
+  velocity_threshold:
+    unit: "m/s"
+    sim_yaml: 0.8
+    hw_yaml: 0.8
+    cpp_default: 0.1
+    cpp_source: "src/sando/obstacle_tracker_node.cpp:142"
+    risk_level: "P1"
+    note: "跨节点参数错位；独立启动 tracker 时低 8 倍"
+
+  acceleration_threshold:
+    unit: "m/s^2"
+    sim_yaml: 2.0
+    hw_yaml: 2.0
+    cpp_default: 0.1
+    cpp_source: "src/sando/obstacle_tracker_node.cpp:143"
+    risk_level: "P1"
+    note: "跨节点参数错位；独立启动 tracker 时低 20 倍"
+
+# 冻结 Benchmark 场景与随机种子清单（待 Gurobi/ROS2 环境就绪后复跑对照）
+frozen_benchmarks:
+  local_traj_microbenchmark:
+    entry: "benchmarking/run_benchmark_suite.py"
+    corridor_generator: "src/sando/corridor_generator_node.cpp"
+    deterministic: true
+    cases: 61
+    segment_counts: [4, 5, 6]
+    notes: "固定 3 根圆柱 (-1,2), (-1,-2), (1,0)，终点 y in [-3.0, 3.0] step 0.1"
+  temporal_corridor_unit_scene:
+    entry: "src/sando/temporal_layered_corridor_test_node.cpp"
+    deterministic: true
+    start: [-4.0, 0.0, 1.0]
+    goal: [4.0, 0.0, 1.0]
+    num_P: 3
+    num_N: 6
+    notes: "注意原版 test_node:570 单线程扫 factor 与走廊 factor 存在脱节"
+  end_to_end_simulation:
+    entry: "scripts/run_benchmark.py"
+    modes: ["rviz-only", "gazebo", "gazebo-dynamic"]
+    difficulties:
+      easy: 50
+      medium: 100
+      hard: 200
+    frozen_seeds: [0, 1, 2]
+    start: [0.0, 0.0, 2.0]
+    goal: [105.0, 0.0, 2.0]
+    timeout_sec: 50.0
