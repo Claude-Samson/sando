@@ -367,14 +367,18 @@ SANDO_TEST(truck_model,
     }
   }
 
-  // 稳态内轮差约 R_1 - R_2 ~= 3.0 m，外摆超过牵引车半宽
+  // 稳态内轮差约 R_1 - R_2 ~= 3.0 m；max_outer_excursion_m 为全部顶点 max(|l|)，
+  // 在 R_1 = 15 m 急弯下由挂车内侧后角切入量 R_1 - hypot(R_2 - W_2/2, L_{2r}) = 3.9835 m 主导
+  const double expected_outer_swing =
+      std::max(metrics.tractor_front_outer_radius_m, metrics.trailer_tail_outer_radius_m) - r1;
+  const double expected_inner_vertex_cut_in =
+      r1 - std::hypot(metrics.trailer_turn_radius_m - params.trailer_half_width_m,
+                      params.trailer_rear_overhang_m);
   SANDO_CHECK(env.max_off_tracking_m > 0.5);
-  SANDO_CHECK_NEAR(env.max_off_tracking_m, metrics.off_tracking_m, 0.1);
+  SANDO_CHECK_NEAR(env.max_off_tracking_m, metrics.off_tracking_m, 0.05);
   SANDO_CHECK(env.max_outer_excursion_m > params.tractor_half_width_m);
   SANDO_CHECK_NEAR(env.max_outer_excursion_m,
-                   std::max(metrics.tractor_front_outer_radius_m, metrics.trailer_tail_outer_radius_m) -
-                       r1,
-                   0.15);
+                   std::max(expected_outer_swing, expected_inner_vertex_cut_in), 0.02);
 }
 
 // 用例 7：RK4 传播、rollout 与扫掠包络的非法输入拒绝
