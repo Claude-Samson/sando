@@ -17,6 +17,7 @@ add_library(sando_core STATIC
   src/road_validator_2d.cpp
   src/truck_model.cpp
   src/truck_validator.cpp
+  src/prediction_reachability.cpp
 )
 
 find_package(Eigen3 REQUIRED NO_MODULE)
