@@ -21,14 +21,20 @@ double clampDouble(double v, double lo, double hi) {
   return std::max(lo, std::min(hi, v));
 }
 
-// 离散时间二阶最优收敛速度律：保证按最大变化率 a_rate 在 dt 步长下无超调收敛到目标
+// 精确离散时间二阶最优收敛速度律：
+// 求解精确离散梯形减速率 M，使得以最大变化率 max_accel 在步长 dt 下逐拍归零时的累计变化量恰好等于 |err|，
+// 从数学上保证零超调且任意相邻步满足 |u[k+1] - u[k]| / dt <= max_accel。
 double optimalFirstOrderRate(double err, double max_rate, double max_accel, double dt) {
   const double abs_err = std::abs(err);
   if (abs_err <= kEps || max_rate <= 0.0 || max_accel <= 0.0 || dt <= 0.0) {
     return 0.0;
   }
-  const double adt = max_accel * dt;
-  const double mag_opt = 0.5 * (-adt + std::sqrt(adt * adt + 8.0 * max_accel * abs_err));
+  const double step = max_accel * dt;
+  const double q = abs_err / (step * dt);
+  const double m = std::max(0.0, std::floor(0.5 * (-1.0 + std::sqrt(1.0 + 8.0 * q))));
+  const double tri_m = 0.5 * m * (m + 1.0);
+  const double r = clampDouble((q - tri_m) / (m + 1.0), 0.0, 1.0);
+  const double mag_opt = (m + r) * step;
   const double mag = std::min({max_rate, mag_opt, abs_err / dt});
   return (err >= 0.0) ? mag : -mag;
 }
