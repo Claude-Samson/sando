@@ -15,6 +15,8 @@ add_library(sando_core STATIC
   src/snapshot.cpp
   src/road_corridor_2d.cpp
   src/road_validator_2d.cpp
+  src/truck_model.cpp
+  src/truck_validator.cpp
 )
 
 find_package(Eigen3 REQUIRED NO_MODULE)
