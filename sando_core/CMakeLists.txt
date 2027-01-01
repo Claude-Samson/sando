@@ -19,6 +19,7 @@ add_library(sando_core STATIC
   src/truck_validator.cpp
   src/prediction_reachability.cpp
   src/contingency_planner.cpp
+  src/runtime_safety_gate.cpp
 )
 
 find_package(Eigen3 REQUIRED NO_MODULE)
@@ -33,6 +34,15 @@ target_link_libraries(sando_core PUBLIC Eigen3::Eigen)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(sando_core PRIVATE -Wall -Wextra -Wpedantic -fno-fast-math)
+endif()
+
+option(SANDO_CORE_BUILD_TOOLS "Build sando_core benchmark and runtime tools" ON)
+if(SANDO_CORE_BUILD_TOOLS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/sando_core_benchmark.cpp")
+  add_executable(sando_core_benchmark tools/sando_core_benchmark.cpp)
+  target_link_libraries(sando_core_benchmark PRIVATE sando_core)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(sando_core_benchmark PRIVATE -Wall -Wextra -Wpedantic -fno-fast-math)
+  endif()
 endif()
 
 option(SANDO_CORE_BUILD_TESTS "Build sando_core unit tests" ON)
