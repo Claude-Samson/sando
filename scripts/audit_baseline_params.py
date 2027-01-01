@@ -144,19 +144,22 @@ def extract_cpp_default(cpp_line: str) -> Any:
 
 
 def check_git_baseline(expected_sha: str, errors: list[str]) -> None:
-    main_sha = subprocess.check_output(
-        ["git", "rev-parse", "main"], cwd=REPO_ROOT, text=True
-    ).strip()
-    if main_sha != expected_sha:
-        errors.append(f"main SHA 不匹配: 实际 {main_sha} != 预期 {expected_sha}")
+    ancestor_rc = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", expected_sha, "HEAD"],
+        cwd=REPO_ROOT,
+        check=False,
+    ).returncode
+    if ancestor_rc != 0:
+        errors.append(f"上游基线 SHA {expected_sha} 不是当前 HEAD 的祖先")
+        return
 
     touched = subprocess.check_output(
-        ["git", "diff", "--name-only", "main", "--", "include/", "src/", "config/", "CMakeLists.txt"],
+        ["git", "diff", "--name-only", expected_sha, "HEAD", "--", "include/", "src/", "config/", "CMakeLists.txt"],
         cwd=REPO_ROOT,
         text=True,
     ).strip()
     if touched:
-        errors.append(f"检测到原版核心文件被修改（违反零侵入约束）:\n{touched}")
+        errors.append(f"检测到原版核心文件相对上游基线 {expected_sha[:7]} 被修改（违反零侵入约束）:\n{touched}")
 
 
 def check_parameters(
