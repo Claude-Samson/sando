@@ -21,3 +21,22 @@ endforeach()
 
 # 求解器接口测试需要 std::thread 并发 requestAbort()
 target_link_libraries(test_solver_interface PRIVATE Threads::Threads)
+
+# Phase 2 2D 道路时空走廊回归测试（按文件存在自动注册，便于多 worktree 并行开发）
+set(SANDO_CORE_ROAD_2D_TEST_TARGETS
+  test_road_geometry_2d
+  test_road_corridor_2d
+  test_road_validator_2d
+)
+
+foreach(test_target IN LISTS SANDO_CORE_ROAD_2D_TEST_TARGETS)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test_target}.cpp")
+    add_executable(${test_target} ${test_target}.cpp)
+    target_link_libraries(${test_target} PRIVATE sando_core)
+    target_include_directories(${test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+      target_compile_options(${test_target} PRIVATE -Wall -Wextra -Wpedantic -fno-fast-math)
+    endif()
+    add_test(NAME ${test_target} COMMAND ${test_target})
+  endif()
+endforeach()
